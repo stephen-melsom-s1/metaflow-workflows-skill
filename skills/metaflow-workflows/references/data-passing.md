@@ -4,7 +4,15 @@
 
 Any instance variable assigned in a step (`self.x = ...`) is an **artifact**:
 automatically serialized, persisted in the datastore, and available as `self.x`
-in every step that runs afterward. There is no separate save/load step.
+in **every** step that runs afterward. There is no separate save/load step, and
+you do **not** re-pass an artifact from step to step — set it once and it
+propagates forward along the whole linear chain. A value set in `start` is
+readable in `end` even if no step in between touches it.
+
+The one exception is a **join**: a join step starts with a fresh `self`, so
+artifacts set before the branch are not automatically attached to it (they
+arrive via `inputs` instead). See "The join resets `self`" below — this is the
+single most common artifact-access mistake.
 
 ```python
 @step
@@ -52,6 +60,44 @@ def join(self, inputs):
     self.next(self.end)
 ```
 
+### The join resets `self` — the #1 artifact mistake
+
+This is the place agents and humans most often get artifacts wrong. Outside a
+join, an artifact set anywhere upstream is on `self` forever. **At a join, `self`
+starts empty** — even an artifact set *before* the branch (in `start`) is not on
+`self`; it only arrives through `inputs`. And whatever you don't put back on
+`self` in the join stays gone in every step after the join too.
+
+```python
+@step
+def start(self):
+    self.x = "set-before-branch"        # set BEFORE the split
+    self.next(self.left, self.right)
+
+# ... left/right set their own artifacts, both -> join ...
+
+@step
+def join(self, inputs):
+    self.x                       # ❌ AttributeError: Flow has no attribute 'x'
+    inputs.left.x                # ✅ "set-before-branch" — reachable via inputs
+    self.merge_artifacts(inputs) # ✅ re-attach it (and other unambiguous ones)
+    self.x                       # ✅ now "set-before-branch"
+    self.next(self.end)
+
+@step
+def end(self):
+    self.x   # ✅ only because join re-attached it; without the merge above it
+             #    would STILL be AttributeError here, not just in the join.
+```
+
+The mental model that causes the bug: *"it's persisted, so I can read it
+anywhere later."* True for linear chains, **false across a join** — the join is
+a fresh `self` and you must re-attach (via `self.merge_artifacts(inputs)` or an
+explicit `self.x = inputs.left.x`) anything you want to survive past it. This is
+distinct from reading a *past run's* artifacts from outside, which does need the
+Client API (`run.data.x` — see client-and-deploy.md); within a live run there is
+no manual fetch, only this join boundary to respect.
+
 ## foreach — data-driven parallelism
 
 `foreach="attr"` runs the next step once per element of the list named by
@@ -81,12 +127,12 @@ per-branch artifacts.
 
 ## merge_artifacts — propagating unchanged artifacts through a join
 
-At a join, artifacts set *before* the branches flow in via `inputs`, but they
-are not automatically re-attached to `self`. `self.merge_artifacts(inputs)`
-copies through all **unambiguous** artifacts (those with a single consistent
-value across the incoming branches) so you don't have to reassign each by hand.
-It's a method on `FlowSpec` — call it as `self.merge_artifacts(...)`, not a
-top-level import.
+As covered above, a join's `self` starts empty and upstream artifacts arrive via
+`inputs`. `self.merge_artifacts(inputs)` is the ergonomic way to put them back:
+it copies through all **unambiguous** artifacts (those with a single consistent
+value across the incoming branches) so you don't reassign each by hand. It's a
+method on `FlowSpec` — call it as `self.merge_artifacts(...)`, not a top-level
+import.
 
 ```python
 @step
