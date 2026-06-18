@@ -1,17 +1,20 @@
 ---
 name: metaflow-workflows
 description: >-
-  Author, refactor, and debug Metaflow workflows (Python FlowSpec flows). Use
-  this whenever the task involves a `.py` file defining a `FlowSpec` with
-  `@step` methods, passing data between steps via artifacts (`self.x`),
-  branching/foreach/joins, configuring a flow with Parameter / Config /
-  IncludeFile, applying decorators (`@resources`, `@retry`, `@catch`,
-  `@kubernetes`, `@batch`, `@pypi`, `@conda`, `@card`, `@schedule`, `@trigger`,
-  `@project`), inspecting results with the Client API, or deploying to Argo
-  Workflows / AWS Step Functions. Reach for this skill even when the user just
-  says "write a Metaflow flow", "build a pipeline with Metaflow", mentions
-  `metaflow run`/`resume`, or asks how data moves between steps — don't wait for
-  them to name a specific decorator.
+  Use this skill for any task involving Metaflow — Python data/ML pipelines
+  built as FlowSpec classes with @step methods. Reach for it when the user wants
+  to: write, scaffold, or design a Metaflow flow or pipeline; convert a plain
+  Python or ETL script into a structured flow with start/process/end steps; fan
+  out over a list of items and aggregate results (foreach, branch, join); pass
+  data between steps; set per-step resources, GPUs, retries, or other step
+  decorators; pull from or write to data sources within a flow; schedule or
+  deploy to Argo or Step Functions; resume or rerun a failed flow from a
+  specific step; debug step, join, or artifact errors; or read artifacts and
+  results from past runs via the Client API. Trigger whenever "Metaflow,"
+  "FlowSpec," `metaflow run/resume`, or these flow-building, fan-out, resume, or
+  artifact concepts appear — even if no specific decorator is named. Do not
+  trigger for other orchestrators (Prefect, Airflow, Argo CD) or generic Python
+  parallelism unrelated to Metaflow.
 ---
 
 # Building Metaflow Workflows
